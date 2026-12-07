@@ -1,0 +1,89 @@
+classDiagram
+    direction TB
+
+    class TcpServer {
+        -listener: TcpListener
+        -parser: ProtocolParser
+        -queue_manager: QueueManager
+        +start()
+        +handle_connection()
+        +send_response()
+    }
+
+    class ProtocolParser {
+        +parse(request) Command
+    }
+
+    class Command {
+        <<enumeration>>
+        ADD
+        TAKE
+        CONFIRM
+    }
+
+    class QueueManager {
+        -store: JobStore
+        -retry_manager: RetryManager
+        -persistence: PersistenceManager
+        +add(payload) JobId
+        +take() Option~Job~
+        +confirm(job_id)
+        +check_timeouts()
+        +restore()
+    }
+
+    class Job {
+        +id: u64
+        +payload: String
+        +status: JobStatus
+        +attempts: u32
+        +taken_at: Option~SystemTime~
+    }
+
+    class JobStatus {
+        <<enumeration>>
+        Pending
+        InProgress
+        Completed
+        Failed
+    }
+
+    class JobStore {
+        -pending: VecDeque~Job~
+        -in_progress: HashMap~JobId, Job~
+        -completed: Vec~Job~
+        -failed: Vec~Job~
+        +insert(job)
+        +take() Option~Job~
+        +complete(job_id)
+        +requeue(job_id)
+        +mark_failed(job_id)
+    }
+
+    class RetryManager {
+        -max_retries: u32
+        -timeout: Duration
+        +check_expired()
+        +can_retry(job) bool
+        +handle_timeout(job)
+    }
+
+    class PersistenceManager {
+        -file_path: PathBuf
+        +save(store)
+        +load() JobStore
+        +serialize(store) String
+        +deserialize(data) JobStore
+    }
+
+    TcpServer *-- ProtocolParser
+    TcpServer *-- QueueManager
+    ProtocolParser ..> Command
+    QueueManager ..> Command
+    QueueManager *-- JobStore
+    QueueManager *-- RetryManager
+    QueueManager *-- PersistenceManager
+    JobStore "1" *-- "0..*" Job
+    Job --> JobStatus
+    RetryManager ..> JobStore
+    PersistenceManager ..> JobStore
