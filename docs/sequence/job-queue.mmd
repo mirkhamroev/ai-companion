@@ -1,0 +1,96 @@
+sequenceDiagram
+    participant API as FastAPI
+    participant W as AI Worker
+    participant TCP as TCP Server
+    participant PP as Protocol Parser
+    participant QM as Queue Manager
+    participant RT as Retry/Timeout Manager
+    participant MS as In-Memory Store
+    participant PM as Persistence Manager
+    participant F as Queue Data File
+
+    Note over API,F: ADD Protocol
+    API->>TCP: ADD payload
+    TCP->>PP: Parse command
+    PP->>QM: Pass parsed command
+    QM->>MS: Insert pending job
+    QM->>PM: Request persistence
+    PM->>MS: Read queue state
+    MS-->>PM: Job data
+    PM->>F: Write queue data
+    F-->>PM: Saved
+    PM-->>QM: Persistence successful
+    QM-->>TCP: Job accepted
+    TCP-->>API: Job ID
+
+    opt Server crashes and restarts
+        QM->>PM: Request recovery
+        PM->>F: Read stored queue
+        F-->>PM: Stored jobs
+        PM->>MS: Restore jobs
+        Note over QM,MS: Resume operation
+    end
+
+    Note over W,F: TAKE Protocol
+    W->>TCP: TAKE
+    TCP->>PP: Parse command
+    PP->>QM: Pass parsed command
+    QM->>MS: Retrieve pending job
+
+    alt Job available
+        MS-->>QM: Job payload
+        QM->>MS: Mark IN_PROGRESS
+        QM->>PM: Persist updated state
+        PM->>MS: Read queue state
+        MS-->>PM: Job data
+        PM->>F: Write queue data
+        PM-->>QM: Persistence successful
+        QM-->>TCP: Job payload
+        TCP-->>W: Job ID + Payload
+    else Queue is empty
+        MS-->>QM: No pending jobs
+        QM-->>TCP: EMPTY
+        TCP-->>W: EMPTY
+    end
+
+    Note over W,F: CONFIRM Protocol
+    opt Worker successfully processes job
+        W->>W: Execute LangGraph and save result
+        W->>TCP: CONFIRM job_id
+        TCP->>PP: Parse command
+        PP->>QM: Pass job ID
+        QM->>MS: Validate in-progress job
+
+        alt Valid confirmation
+            QM->>MS: Mark COMPLETED
+            QM->>PM: Request persistence
+            PM->>MS: Read queue state
+            MS-->>PM: Updated job data
+            PM->>F: Write queue data
+            PM-->>QM: Persistence successful
+            QM-->>TCP: Confirmation successful
+            TCP-->>W: OK
+        else Invalid confirmation
+            QM-->>TCP: Confirmation rejected
+            TCP-->>W: ERROR
+        end
+    end
+
+    Note over QM,F: Timeout and retry management
+    loop Periodic timeout check
+        QM->>RT: Check expired jobs
+        RT->>MS: Inspect in-progress jobs
+        alt Job expired and retries remain
+            RT->>MS: Return job to PENDING
+            RT-->>QM: State changed
+        else Job expired and retry limit reached
+            RT->>MS: Mark FAILED
+            RT-->>QM: State changed
+        end
+        opt Queue state changed
+            QM->>PM: Request persistence
+            PM->>MS: Read queue state
+            MS-->>PM: Updated job data
+            PM->>F: Write queue data
+        end
+    end

@@ -1,0 +1,20 @@
+%% Here, below diagram depicts the LangGraph diagram!
+
+
+flowchart TD
+    A([Worker starts]) --> B[Receive job — TAKE]
+    B --> C{Result already saved?}
+    C -->|No| S
+    subgraph LG["LangGraph Engine"]
+        S([START]) --> D[Load Conversation Context]
+        D --> E[Analyze User Message]
+        E --> F[Build Prompt]
+        F --> G[Call Gemini API]
+        G --> H[Prepare Memory Update]
+        H --> I([END])
+    end
+    I --> J[Save response and memory to PostgreSQL]
+    J --> K[Confirm Job — CONFIRM]
+    C -->|Yes| K
+    K --> L([Next job])
+    class S,I success
