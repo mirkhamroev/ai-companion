@@ -1,4 +1,5 @@
 use crate::job::{Job, JobStore};
+use crate::command::{Command, Response};
 
 pub struct QueueManager {
     job_store: JobStore,
@@ -10,6 +11,37 @@ impl QueueManager {
         Self {
             job_store: JobStore::default(),
             next_id: 100
+        }
+    }
+
+    // This function returns the response for our every request
+    pub fn accept_command(&mut self, command: Command) -> Response {
+        // handle command using self.add(), self.take(), etc.
+        match command {
+            Command::ADD { payload } => {
+                let id = self.add(payload);
+                eprintln!("Job with ID : {id} has been added");
+                Response::Add { id }
+            },
+            Command::CONFIRM { job_id } => {
+                let is_confirmed = self.confirm(job_id);
+                eprintln!("Job with ID:{job_id}, confirmed : {is_confirmed}");
+                Response::Confirmed { job_id, success: is_confirmed }
+            },
+            Command::TAKE => {
+                if let Some(job) = self.take() {
+                    eprintln!("Job with ID : {} has been taken into InProgress", job.id);
+                Response::Taken(Some(job))
+                } else {
+                    Response::Taken(None)
+                }
+                
+            },
+            // _ => {
+            //     eprintln!("When accepting command error has been occured!");
+            //     Response::Error("Error: Command Not Found!".to_string())
+            // }
+            
         }
     }
 
