@@ -1,8 +1,12 @@
+use std::time::Duration;
+
 use crate::job::{Job, JobStore};
 use crate::command::{Command, Response};
+use crate::retry::RetryManager;
 
 pub struct QueueManager {
     job_store: JobStore,
+    retry_manager: RetryManager,
     next_id: u64
 }
 
@@ -10,6 +14,7 @@ impl QueueManager {
     pub fn new() -> Self {
         Self {
             job_store: JobStore::default(),
+            retry_manager: RetryManager::new(3, Duration::from_secs(5)),
             next_id: 100
         }
     }
@@ -58,5 +63,9 @@ impl QueueManager {
     }
     pub fn confirm(&mut self, job_id: u64) -> bool {
         self.job_store.complete(job_id)
+    }
+
+    pub fn check_timeouts(&mut self) {
+        self.retry_manager.check_timeouts(&mut self.job_store);
     }
 }

@@ -1,4 +1,4 @@
-use std::time::SystemTime;
+use std::time::Instant;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum JobStatus {
@@ -14,7 +14,7 @@ pub struct Job {
     pub payload: String,
     pub status: JobStatus,
     pub attempts: u8,
-    pub taken_at: Option<SystemTime>
+    pub taken_at: Option<Instant>
 }
 
 impl Job {
@@ -23,7 +23,7 @@ impl Job {
             id: id,
             payload: payload,
             status: JobStatus::Pending,
-            attempts: 3,
+            attempts: 0,
             taken_at: None
         }
     }
@@ -61,8 +61,8 @@ impl JobStore {
         */
         let mut job = self.pending.pop_front()?;
         job.status = JobStatus::InProgress;
-        job.taken_at = Some(SystemTime::now());
-        job.attempts -= 1;
+        job.taken_at = Some(Instant::now());
+        job.attempts += 1;
         self.in_progress.insert(job.id, job.clone());
         Some(job)
     }

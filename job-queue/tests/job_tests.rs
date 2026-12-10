@@ -17,7 +17,7 @@ mod job_store_tests {
             id,
             payload: payload.to_string(),
             status: JobStatus::Pending,
-            attempts: 3,
+            attempts: 0,
             taken_at: None,
         }
     }
@@ -61,7 +61,7 @@ mod job_store_tests {
         // It checks whether taken_at Option<SystemTime> exist or takes None value!
         assert!(taken.taken_at.is_some());
         // Attempt decrease by one
-        assert_eq!(taken.attempts, 2);
+        assert_eq!(taken.attempts, 1);
         assert_eq!(store.in_progress.get(&taken.id), Some(&taken));
 
         assert!(store.pending.is_empty());

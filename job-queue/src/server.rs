@@ -28,6 +28,8 @@ impl TcpServer {
         // Because for has been taking mutable borrowing, but I need to borrow it
         // as mutable in other places, also!
         loop {
+            // This function handles timeouts
+            self.queue_manager.check_timeouts();
             let (stream, _) = self.listener.accept().unwrap();
             self.handle_connection(stream);
         }
