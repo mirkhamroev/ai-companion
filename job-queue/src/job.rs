@@ -1,4 +1,4 @@
-use std::time::Instant;
+use std::time::{Instant, SystemTime};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum JobStatus {
@@ -14,7 +14,8 @@ pub struct Job {
     pub payload: String,
     pub status: JobStatus,
     pub attempts: u8,
-    pub taken_at: Option<Instant>
+    pub taken_at: Option<Instant>,
+    pub taken_at_system: Option<SystemTime>,
 }
 
 impl Job {
@@ -24,8 +25,15 @@ impl Job {
             payload: payload,
             status: JobStatus::Pending,
             attempts: 0,
-            taken_at: None
+            taken_at: None,
+            taken_at_system: None,
         }
+    }
+
+    fn end_attempt(&mut self, status: JobStatus) {
+        self.status = status;
+        self.taken_at = None;
+        self.taken_at_system = None;
     }
 }
 
@@ -62,6 +70,7 @@ impl JobStore {
         let mut job = self.pending.pop_front()?;
         job.status = JobStatus::InProgress;
         job.taken_at = Some(Instant::now());
+        job.taken_at_system = Some(SystemTime::now());
         job.attempts += 1;
         self.in_progress.insert(job.id, job.clone());
         Some(job)
@@ -69,7 +78,7 @@ impl JobStore {
 
     pub fn complete(&mut self, job_id: u64) -> bool {
         if let Some(mut job) = self.in_progress.remove(&job_id) {
-            job.status = JobStatus::Completed;
+            job.end_attempt(JobStatus::Completed);
             self.completed.push(job);
             true
         } else  {
@@ -78,8 +87,7 @@ impl JobStore {
     }
     pub fn requeue(&mut self, job_id: u64) -> bool {
         if let Some(mut job) = self.in_progress.remove(&job_id) {
-            job.status = crate::job::JobStatus::Pending;
-            job.taken_at = None;
+            job.end_attempt(JobStatus::Pending);
             self.pending.push_back(job);
             true
         } else {
@@ -88,7 +96,7 @@ impl JobStore {
     }
     pub fn mark_failed(&mut self, job_id: u64) -> bool {
         if let Some(mut job) = self.in_progress.remove(&job_id) {
-            job.status = JobStatus::Failed;
+            job.end_attempt(JobStatus::Failed);
             self.failed.push(job);
             true
         } else  {

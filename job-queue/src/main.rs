@@ -8,6 +8,6 @@ pub mod retry;
 pub mod file_handling;
 
 fn main(){
-    let mut server = TcpServer::bind("127.0.0.1:7878").unwrap();
+    let mut server = TcpServer::bind("127.0.0.1:6767").unwrap();
     server.start();
 }

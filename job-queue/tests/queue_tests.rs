@@ -8,8 +8,9 @@ mod tests {
         let job_1 = Job::new(100, String::new());
         assert_eq!(job_1.id, 100);
         assert_eq!(job_1.payload, String::new());
-        assert_eq!(job_1.attempts, 3);
+        assert_eq!(job_1.attempts, 0);
         assert_eq!(job_1.taken_at, None);
+        assert_eq!(job_1.taken_at_system, None);
         assert_eq!(job_1.status, JobStatus::Pending);
     }
 

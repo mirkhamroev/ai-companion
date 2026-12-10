@@ -27,19 +27,26 @@ impl TcpServer {
         // for loop has been replaced by loop iterator
         // Because for has been taking mutable borrowing, but I need to borrow it
         // as mutable in other places, also!
+        
+        let mut line_number : u64= 0;
         loop {
             // This function handles timeouts
             self.queue_manager.check_timeouts();
             let (stream, _) = self.listener.accept().unwrap();
-            self.handle_connection(stream);
+
+            // let port = self.listener.local_addr().unwrap().port();
+            // eprintln!("Server is listening on port: {}", port);
+
+            self.handle_connection(stream, line_number);
+            line_number += 1;
         }
     }
-    pub fn handle_connection(&mut self, mut stream: TcpStream) {
+    pub fn handle_connection(&mut self, mut stream: TcpStream, line_num: u64) {
         let mut buffer = BufReader::new(&stream);
         let mut request = String::new();
         buffer.read_line(&mut request).unwrap();
         let response = match ProtocolParser::parse(request) {
-            Ok(command) => self.queue_manager.accept_command(command),
+            Ok(command) => self.queue_manager.accept_command(line_num, command),
             //eprintln() shows the error on the server side
             Err(error) => {
                 eprintln!("Could not parse request: {error}");

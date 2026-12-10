@@ -11,15 +11,8 @@ mod job_store_tests {
         (104, "I am process 104!"),
     ];
 
-    // This is redundent function because Job::new(id, payload) does the same shit!!!
     fn make_job(id: u64, payload: &str) -> Job {
-        Job {
-            id,
-            payload: payload.to_string(),
-            status: JobStatus::Pending,
-            attempts: 0,
-            taken_at: None,
-        }
+        Job::new(id, payload.to_string())
     }
 
     fn store_with_sample_jobs() -> JobStore {
@@ -58,9 +51,8 @@ mod job_store_tests {
         let taken = store.take().expect("expected a queued job");
 
         assert_eq!(taken.status, JobStatus::InProgress);
-        // It checks whether taken_at Option<SystemTime> exist or takes None value!
         assert!(taken.taken_at.is_some());
-        // Attempt decrease by one
+        assert!(taken.taken_at_system.is_some());
         assert_eq!(taken.attempts, 1);
         assert_eq!(store.in_progress.get(&taken.id), Some(&taken));
 
@@ -95,6 +87,8 @@ mod job_store_tests {
         assert!(!store.in_progress.contains_key(&taken.id));
         assert_eq!(store.completed.len(), 1);
         assert_eq!(store.completed[0].status, JobStatus::Completed);
+        assert_eq!(store.completed[0].taken_at, None);
+        assert_eq!(store.completed[0].taken_at_system, None);
     }
 
     #[test]
@@ -112,10 +106,41 @@ mod job_store_tests {
         assert_eq!(requeued.id, taken.id);
         assert_eq!(requeued.status, JobStatus::Pending);
         assert_eq!(requeued.taken_at, None);
+        assert_eq!(requeued.taken_at_system, None);
+        assert_eq!(requeued.attempts, taken.attempts);
 
         let next = store.take().expect("expected the next queued job");
         // Checking automatic increamenting job ids!
         assert_eq!(next.id, SAMPLE_JOBS[1].0);
+    }
+
+    #[test]
+    fn taking_a_requeued_job_starts_a_second_attempt() {
+        let mut store = JobStore::new();
+        store.insert(make_job(100, "retry me"));
+        let first = store.take().unwrap();
+        assert!(store.requeue(first.id));
+
+        let second = store.take().unwrap();
+        assert_eq!(second.attempts, 2);
+        assert!(second.taken_at.is_some());
+        assert!(second.taken_at_system.is_some());
+        assert_eq!(store.in_progress.get(&first.id), Some(&second));
+    }
+
+    #[test]
+    fn serialization_preserves_the_wall_clock_and_payload_in_one_record() {
+        use job_queue::file_handling::PersistenceManager;
+        use std::time::{Duration, UNIX_EPOCH};
+
+        let job = make_job(100, "a|b%\r\nc");
+        assert_eq!(PersistenceManager::serialize(job.clone()), "PENDING|100|0||a%7Cb%25%0D%0Ac");
+
+        let mut store = JobStore::new();
+        store.insert(job);
+        let mut taken = store.take().unwrap();
+        taken.taken_at_system = Some(UNIX_EPOCH + Duration::from_nanos(123));
+        assert_eq!(PersistenceManager::serialize(taken), "IN_PROGRESS|100|1|123|a%7Cb%25%0D%0Ac");
     }
 
     #[test]
@@ -131,5 +156,7 @@ mod job_store_tests {
         assert!(!store.in_progress.contains_key(&taken.id));
         assert_eq!(store.failed.len(), 1);
         assert_eq!(store.failed[0].status, JobStatus::Failed);
+        assert_eq!(store.failed[0].taken_at, None);
+        assert_eq!(store.failed[0].taken_at_system, None);
     }
 }
