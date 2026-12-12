@@ -1,5 +1,8 @@
+mod support;
+
 #[cfg(test)]
 mod tests {
+    use super::support::TestDir;
     use job_queue::job::{Job, JobStatus};
     use job_queue::queue::QueueManager;
 
@@ -16,7 +19,8 @@ mod tests {
 
     #[test]
     fn queue_manager_assigns_sequential_ids() {
-        let mut manager = QueueManager::new();
+        let dir = TestDir::new().unwrap();
+        let mut manager = QueueManager::open(dir.path.to_str().unwrap()).unwrap();
 
         assert_eq!(manager.add("first".to_string()), 100);
         assert_eq!(manager.add("second".to_string()), 101);
@@ -24,7 +28,8 @@ mod tests {
 
     #[test]
     fn queue_manager_returns_added_jobs_in_order() {
-        let mut manager = QueueManager::new();
+        let dir = TestDir::new().unwrap();
+        let mut manager = QueueManager::open(dir.path.to_str().unwrap()).unwrap();
         let first_id = manager.add("first payload".to_string());
         let second_id = manager.add("second payload".to_string());
 
@@ -39,13 +44,15 @@ mod tests {
 
     #[test]
     fn queue_manager_take_returns_none_when_empty() {
-        let mut manager = QueueManager::new();
+        let dir = TestDir::new().unwrap();
+        let mut manager = QueueManager::open(dir.path.to_str().unwrap()).unwrap();
         assert!(manager.take().is_none());
     }
 
     #[test]
     fn queue_manager_confirms_an_active_job_only_once() {
-        let mut manager = QueueManager::new();
+        let dir = TestDir::new().unwrap();
+        let mut manager = QueueManager::open(dir.path.to_str().unwrap()).unwrap();
         let id = manager.add("confirm me".to_string());
         let taken = manager.take().expect("expected a queued job");
         assert_eq!(taken.id, id);

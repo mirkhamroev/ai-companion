@@ -34,7 +34,8 @@ impl RetryManager {
             false
         }
     }
-    pub fn check_timeouts(&self, job_store: &mut JobStore) {
+    pub fn check_timeouts(&self, job_store: &JobStore) -> Vec<(u64, bool)> {
+        //let mut result: Vec<(u64, bool)> = Vec::new();
         // for (id, job) in job_store.in_progress.iter_mut() {
         //     if job.status == JobStatus::InProgress {
         //         if self.is_expired(job) {
@@ -46,17 +47,24 @@ impl RetryManager {
         //         }
         //     }
         // }
-        let expired: Vec<(u64, bool)> = job_store.in_progress.iter().filter_map(|(&id, job)| {
+        
+
+        // &id will be copied by & reference, keeps the reference to the jobs
+        // .then() only executed if the statement is true. 
+        // .collects every tuple into one Vec<(u64, bool)>
+        job_store.in_progress.iter().filter_map(|(&id, job)| {
             (job.status == JobStatus::InProgress && self.is_expired(job)).then(|| (id, self.can_retry(job)))
-        }).collect();
-        for (job_id, can_retry) in expired {
-            if can_retry {
-                job_store.requeue(job_id);
-                eprintln!("Job with {}: EXPIRED", job_id);
-            } else {
-                job_store.mark_failed(job_id);
-                eprintln!("Job with {}: FAILED: ", job_id);
-            }
-        }
+        }).collect()
+
+        // for (job_id, can_retry) in expired {
+        //     if can_retry {
+        //         job_store.requeue(job_id);
+        //         eprintln!("Job with {}: EXPIRED", job_id);
+        //     } else {
+        //         job_store.mark_failed(job_id);
+        //         eprintln!("Job with {}: FAILED: ", job_id);
+        //     }
+        // }
+
     }
 }

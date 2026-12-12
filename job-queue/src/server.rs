@@ -16,7 +16,7 @@ impl TcpServer {
     pub fn bind(addr: &str) -> std::io::Result<Self>{
         Ok(Self { 
             listener: TcpListener::bind(addr)?,
-            queue_manager: QueueManager::new()
+            queue_manager: QueueManager::open("data/")?,
         })
     }
     pub fn start(&mut self){
@@ -28,26 +28,34 @@ impl TcpServer {
         // Because for has been taking mutable borrowing, but I need to borrow it
         // as mutable in other places, also!
         
-        let mut line_number : u64= 0;
+        // let mut line_number : u64= 0;
+
         loop {
-            // This function handles timeouts
-            self.queue_manager.check_timeouts();
+            // This function handles timeouts I moved this part into accept-command
+            self.queue_manager.check_timeouts().unwrap();
+
             let (stream, _) = self.listener.accept().unwrap();
 
             // let port = self.listener.local_addr().unwrap().port();
             // eprintln!("Server is listening on port: {}", port);
 
-            self.handle_connection(stream, line_number);
-            line_number += 1;
+            self.handle_connection(stream);
+
+            // line_number += 1;
         }
     }
-    pub fn handle_connection(&mut self, mut stream: TcpStream, line_num: u64) {
+    pub fn handle_connection(&mut self, mut stream: TcpStream) {
+
         let mut buffer = BufReader::new(&stream);
         let mut request = String::new();
+
+        // this structure cannot support nested multiple messages at a time
+        // Like, "add hello from an other world\ntake\n add hello from earth!"
         buffer.read_line(&mut request).unwrap();
+
         let response = match ProtocolParser::parse(request) {
-            Ok(command) => self.queue_manager.accept_command(line_num, command),
-            //eprintln() shows the error on the server side
+            Ok(command) => self.queue_manager.accept_command(command),
+            //eprintln() shows the logs on the server side
             Err(error) => {
                 eprintln!("Could not parse request: {error}");
                 Response::Error(error)

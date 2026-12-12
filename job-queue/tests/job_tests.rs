@@ -133,14 +133,15 @@ mod job_store_tests {
         use job_queue::file_handling::PersistenceManager;
         use std::time::{Duration, UNIX_EPOCH};
 
+        let persistence = PersistenceManager::new(std::env::temp_dir());
         let job = make_job(100, "a|b%\r\nc");
-        assert_eq!(PersistenceManager::serialize(job.clone()), "PENDING|100|0||a%7Cb%25%0D%0Ac");
+        assert_eq!(persistence.serialize(job.clone()), "PENDING|100|0||a%7Cb%25%0D%0Ac");
 
         let mut store = JobStore::new();
         store.insert(job);
         let mut taken = store.take().unwrap();
         taken.taken_at_system = Some(UNIX_EPOCH + Duration::from_nanos(123));
-        assert_eq!(PersistenceManager::serialize(taken), "IN_PROGRESS|100|1|123|a%7Cb%25%0D%0Ac");
+        assert_eq!(persistence.serialize(taken), "IN_PROGRESS|100|1|123|a%7Cb%25%0D%0Ac");
     }
 
     #[test]

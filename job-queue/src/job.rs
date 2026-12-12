@@ -59,6 +59,7 @@ impl JobStore {
     pub fn insert(&mut self, job: Job){
         self.pending.push_back(job);
     }
+    
     pub fn take(&mut self) -> Option<Job> {
         /*
         let result: Option<Job> = match self.pending.front() {
