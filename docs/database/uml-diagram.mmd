@@ -36,8 +36,9 @@ classDiagram
         +id: u64
         +payload: String
         +status: JobStatus
-        +attempts: u32
-        +taken_at: Option~SystemTime~
+        +attempts: u8
+        +taken_at: Option~Instant~
+        +taken_at_system: Option~SystemTime~
     }
 
     class JobStatus {

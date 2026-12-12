@@ -1,4 +1,5 @@
 .structurizr
+.runtime/
 *.json
 .serena
 

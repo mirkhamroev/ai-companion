@@ -1,0 +1,28 @@
+# Exercise the real terminal, including hidden password entry, over loopback HTTP.
+set timeout 8
+expect_before timeout { exit 1 }
+spawn -noecho $env(TEST_CLI_BINARY)
+proc enter {prompt value} {
+    expect -exact $prompt
+    send -- "$value\r"
+}
+enter "login, register, or exit: " register
+enter "Username: " terminal-user
+enter "Passphrase: " test-only-passphrase
+enter "speak with you? " friendly
+enter "logout, or exit: " new
+enter "Conversation title: " Books
+enter "You> " "Which book next?"
+expect -exact "Companion: Hello from the companion"
+enter "You> " /back
+enter "logout, or exit: " logout
+enter "login, register, or exit: " login
+enter "Username: " terminal-user
+enter "Passphrase: " test-only-passphrase
+enter "logout, or exit: " 1
+expect -exact "You: Which book next?"
+expect -exact "Companion: Hello from the companion"
+enter "You> " /back
+enter "logout, or exit: " exit
+expect eof
+exit [lindex [wait] 3]
