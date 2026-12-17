@@ -24,17 +24,19 @@ fn header(line: Option<&str>, expected: &str) -> io::Result<u64> {
     if key != expected {
         return Err(invalid(format!("expected {expected}, found {key}")));
     }
-    number(value)
+    number::<u64>(value)
 }
 
 fn snapshot_time(raw: &str) -> io::Result<SystemTime> {
 
     // Snapshot timestamps are signed nanoseconds; legacy TAKE records use whole seconds.
-    let nanos: u64 = number(raw)?;
+    let nanos: u64 = number::<u64>(raw)?;
 
     UNIX_EPOCH
         .checked_add(Duration::from_nanos(nanos))
+    //  As we can see above, .checked_add() function returns Option<SystemTime>
         .ok_or_else(|| invalid("snapshot timestamp out of range"))
+    //  ""ok_or_else()"" function converts Option<SystemTime> into Result<SystemTime>!
 }
 
 fn snapshot_job(line: &str) -> io::Result<Job> {

@@ -37,6 +37,96 @@ In the CLI, choose `register`, enter a username, a passphrase of at least eight 
 
 FastAPI exposes interactive API docs at `http://127.0.0.1:8000/docs`. `/health` checks the HTTP process and `/ready` checks database access. The CLI defaults to loopback HTTP. Export `COMPANION_API_URL` in the CLI shell to select a different API origin. Use a TLS reverse proxy and an HTTPS origin for remote clients. The CLI reads `CLI_POLL_SECONDS` and `CLI_POLL_INTERVAL` from its environment. All timeout settings in `.env.example` are seconds except `SESSION_HOURS`.
 
+## Russian podcast lessons in Telegram
+
+The podcast bot runs on demand from Docker Desktop or from a local terminal.
+It generates a Russian dialogue on your chosen topic and six phrases with
+English meanings, then sends a two-voice MP3. It handles one
+request at a time. If it stops mid-episode, send the request again.
+
+### Run the bot on demand with Docker
+
+Set `TELEGRAM_BOT_TOKEN`, `TELEGRAM_ALLOWED_USER_ID`, and `GEMINI_API_KEY` in
+the root `.env`. The setup below explains how to find your Telegram user ID.
+Start Docker Desktop, then run these commands from the repository root:
+
+```sh
+docker compose -f compose.podcast.yaml up -d --build
+docker compose -f compose.podcast.yaml logs -f podcast
+```
+
+Wait for `Russian podcast bot is polling Telegram`, then send your topic and
+description in your private bot chat. The container includes FFmpeg and stores
+Dmitri and Irina in `.runtime/piper-voices/` on your laptop. It downloads any
+missing voice files on startup and reuses them after restarting. This Compose
+project runs the podcast bot by itself. Stop any terminal instance of the bot
+before starting the container so a single process polls Telegram.
+
+After the MP3 arrives, press Ctrl-C to close the log view, then stop the bot:
+
+```sh
+docker compose -f compose.podcast.yaml stop
+```
+
+You can then quit Docker Desktop. Telegram keeps the delivered transcript and
+MP3 in your chat. Next time, run `docker compose -f compose.podcast.yaml up -d`
+to reuse the built image. Add `--build` after changing the bot code.
+
+### Set up Telegram and run from a terminal
+
+1. Create a dedicated bot with [BotFather](https://t.me/BotFather). Add its token
+   to the root `.env` as `TELEGRAM_BOT_TOKEN`. Keep the existing `GEMINI_API_KEY`.
+   The bot defaults to `gemini-3.5-flash-lite`. Set `PODCAST_GEMINI_MODEL` to pick
+   a different Gemini model for these lessons.
+2. Install FFmpeg, for example with `brew install ffmpeg` on macOS. From the
+   repository root, download the two Piper voices once:
+
+   ```sh
+   mkdir -p .runtime/piper-voices
+   uv run --directory application --locked python -m piper_tts.download_voices \
+     --data-dir ../.runtime/piper-voices ru_RU-dmitri-medium ru_RU-irina-medium
+   ```
+
+   Piper generates the audio locally with no speech API fees. Gemini still
+   generates the transcript and phrases under the Gemini API quota.
+3. From the repository root, run the command below and send `/start` in a
+   private chat with the bot. Copy the numeric ID printed in your terminal into
+   the root `.env` as `TELEGRAM_ALLOWED_USER_ID`. The bot accepts requests from
+   this Telegram user in private chats. Use a bot token without an active webhook.
+
+```sh
+uv run --directory application --locked python -m app.podcast --show-user-ids
+```
+
+Start the bot and leave it running while you use Telegram. This workflow needs
+Telegram and Gemini access plus the local Piper voices and FFmpeg.
+
+```sh
+uv run --directory application --locked python -m app.podcast
+```
+
+Send the topic and description together as one Telegram message, using separate lines.
+
+```text
+At a café
+I want to order a green tea, ask the price, and ask for no sugar.
+```
+
+A1 is the default. Add `Level: A2` on the first line for follow-up questions
+and simple reasons, or `Level: B1` for longer dialogue with comparisons and a
+problem to resolve.
+
+```text
+Level: B1
+At the train station
+My train is delayed. I want to ask about a different route and whether my ticket still works.
+```
+
+The bot replies with the transcript and six phrases while it prepares the audio.
+The dialogue uses roles that fit the topic. Dmitri (`ru_RU-dmitri-medium`)
+voices the male speaker and Irina (`ru_RU-irina-medium`) voices the female
+speaker. For terminal runs, press Ctrl-C to stop it.
+
 ## Queue contract
 
 The existing binary binds to `127.0.0.1:7075`, handles connections serially, reads one UTF-8 line, writes one reply line and closes the socket. Open a fresh connection for each command and terminate each request with LF. The parser trims outer whitespace, splits at the first whitespace and matches command names case-insensitively.

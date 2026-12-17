@@ -1,0 +1,15 @@
+name: ai-companion-podcast
+
+services:
+  podcast:
+    build:
+      context: ./application
+      dockerfile: Dockerfile.podcast
+    init: true
+    environment:
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:?Set TELEGRAM_BOT_TOKEN in .env}
+      TELEGRAM_ALLOWED_USER_ID: ${TELEGRAM_ALLOWED_USER_ID:?Set TELEGRAM_ALLOWED_USER_ID in .env}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:?Set GEMINI_API_KEY in .env}
+      PODCAST_GEMINI_MODEL: ${PODCAST_GEMINI_MODEL:-}
+    volumes:
+      - ./.runtime/piper-voices:/project/.runtime/piper-voices
